@@ -1,0 +1,26 @@
+description: Compact metadata for a table or volume associated with a connection.
+type: object
+required: [uuid, name, owner, asset_type, format, collection]
+properties:
+  uuid:
+    type: string
+    format: uuid
+    description: Stable asset identifier (UUID4).
+  name:
+    type: string
+    description: Asset name.
+  description:
+    type: ['string', 'null']
+    description: Optional asset description.
+  owner:
+    type: string
+    description: Owner of the asset.
+  asset_type:
+    type: string
+    enum: [table, volume]
+  format:
+    type: string
+    description: Asset format; allowed values depend on the asset type.
+  collection:
+    type: string
+    description: Collection containing the asset.
