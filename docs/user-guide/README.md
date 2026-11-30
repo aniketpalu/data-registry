@@ -11,6 +11,7 @@ For operations and schemas, see the [rendered API reference](https://opendatahub
 - [Concepts and terminology](concepts-terminologies.md)
 - [Getting started](getting-started.md)
 - [Authentication and authorization](auth.md)
+- [Share registry access](sharing.md)
 - [Auditing and logging](auditing-and-logging.md)
 
 The exact API URL, available operations, and access configuration can depend on the RHOAI release and cluster setup. The pages below identify details that still need release-verified guidance.
