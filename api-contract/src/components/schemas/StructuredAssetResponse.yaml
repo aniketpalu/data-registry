@@ -2,11 +2,10 @@ description: Structured table asset response.
 allOf:
   - $ref: ./AssetResponseBase.yaml
   - type: object
-    required: [format]
+    required: [asset_type, format]
     properties:
       asset_type:
         const: table
-        default: table
         description: Asset type for structured table assets. Always `table` at runtime.
       format:
         $ref: ./StructuredFormat.yaml

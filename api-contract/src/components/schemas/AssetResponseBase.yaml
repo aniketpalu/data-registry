@@ -5,6 +5,7 @@ properties:
     type: string
   uuid:
     type: string
+    format: uuid
     description: Stable asset identifier. The server stores a UUID4 string. Survives renames and collection moves.
   storage_location:
     type: ['string', 'null']
@@ -41,7 +42,10 @@ properties:
       and `description` fields are not duplicated here.
   created_at:
     type: string
+    format: date-time
     description: Creation timestamp as an ISO 8601 string produced by the server
   updated_at:
     type: string
+    format: date-time
     description: Last update timestamp as an ISO 8601 string produced by the server
+

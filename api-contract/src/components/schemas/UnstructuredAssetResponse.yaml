@@ -2,11 +2,10 @@ description: Unstructured volume asset response.
 allOf:
   - $ref: ./AssetResponseBase.yaml
   - type: object
-    required: [format]
+    required: [asset_type, format]
     properties:
       asset_type:
         const: volume
-        default: volume
         description: Asset type for unstructured volume assets. Always `volume` at runtime.
       format:
         $ref: ./UnstructuredFormat.yaml
