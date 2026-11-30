@@ -1,15 +1,16 @@
 openapi: 3.1.0
 info:
   title: RHOAI Data Registry API
-  version: 0.9.0
+  version: 0.9.1
   description: |
     The RHOAI Data Registry exposes an **Iceberg REST-shaped API** for
     registering, discovering, and managing data assets across OpenShift AI projects.
 
     This contract covers bootstrap configuration, namespaces, table listing,
-    table metadata retrieval, and existence checks. Declared write operations
-    have limited support; for example, `updateTable` documents only property
-    actions. Do not assume every operation required by an Iceberg client works.
+    table metadata retrieval, and existence checks. Iceberg REST table
+    create, update, drop, and rename return `501 Not Implemented`. List,
+    exists, and load (synthetic catalog metadata) are implemented. Do not
+    assume every operation required by an Iceberg client works.
 
     The API uses a three-level namespace model:
     ```
@@ -239,7 +240,9 @@ paths:
     delete:
       operationId: dropNamespace
       summary: Delete empty collection
-      description: Fails if the collection contains any assets.
+      description: |
+        Fails if the collection contains any assets.
+        Deleting the implicit `default` collection returns 400 even when empty.
       tags: [namespaces]
       parameters:
         - $ref: '#/components/parameters/project'
@@ -251,6 +254,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '204':
           description: Collection deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -315,6 +320,10 @@ paths:
     post:
       operationId: createTable
       summary: Register Iceberg table
+      description: |
+        Not implemented. This Data Registry deployment supports Iceberg list,
+        exists, and load only. Catalog registration of iceberg-format rows uses
+        `POST …/generic-tables` with `format: iceberg`.
       tags: [tables]
       parameters:
         - $ref: '#/components/parameters/project'
@@ -330,24 +339,21 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '200':
-          description: Table registered
+        '501':
+          description: Iceberg warehouse create is not implemented
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LoadTableResponse'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: '#/components/schemas/ErrorResponse'
 
   /v1/{project}/namespaces/{collection}/tables/{table}:
     get:
       operationId: loadTable
       summary: Load table (Iceberg metadata)
       description: |
-        Returns the Iceberg `LoadTableResponse` with full metadata. If the table
-        has a real `metadata.json` on S3 storage, it is read via `IcebergMetadataReader`
-        and returned; otherwise a synthetic metadata object is constructed from the
-        registered schema.
+        Returns an Iceberg `LoadTableResponse` built from the registered catalog
+        row (SavedDataset columns and tags). `config` is always `{}`. This server
+        does not read `metadata.json` from object storage.
 
         Only returns tables with format "iceberg". Non-iceberg tables return 404.
       tags: [tables]
@@ -391,8 +397,8 @@ paths:
       operationId: updateTable
       summary: Update table properties
       description: |
-        Supports `set-properties` and `remove-properties` actions only.
-        Other Iceberg update actions (e.g. `add-schema`) return `501 Not Implemented`.
+        Not implemented for every request body, including `set-properties` and
+        `remove-properties`. Returns `501 Not Implemented`.
       tags: [tables]
       parameters:
         - $ref: '#/components/parameters/project'
@@ -409,16 +415,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '200':
-          description: Table updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LoadTableResponse'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '501':
-          description: Unsupported update action
+          description: Iceberg warehouse update is not implemented
           content:
             application/json:
               schema:
@@ -427,6 +425,9 @@ paths:
     delete:
       operationId: dropTable
       summary: Drop table
+      description: |
+        Not implemented. Returns `501 Not Implemented`. Deleting a catalog row
+        uses `DELETE …/generic-tables/{table}` or `DELETE …/volumes/{volume}`.
       tags: [tables]
       parameters:
         - $ref: '#/components/parameters/project'
@@ -437,15 +438,19 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '204':
-          description: Table deleted
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '501':
+          description: Iceberg warehouse drop is not implemented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /v1/{project}/tables/rename:
     post:
       operationId: renameTable
       summary: Rename / move table across collections
+      description: |
+        Not implemented. Returns `501 Not Implemented`.
       tags: [tables]
       parameters:
         - $ref: '#/components/parameters/project'
@@ -460,12 +465,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '204':
-          description: Table renamed
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+        '501':
+          description: Iceberg warehouse rename is not implemented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   # ===========================================================================
   # Volumes (RHOAI Extension)
@@ -495,6 +500,12 @@ paths:
     post:
       operationId: createVolume
       summary: Register volume
+      description: |
+        The asset owner is assigned by the server from the authenticated creator identity.
+        The authentication proxy may forward that identity internally as `X-Remote-User`,
+        `X-User`, or `kubeflow-userid`; those headers are trusted only on the internal
+        proxy-to-Feast path and are not client-provided identity claims. The owner is
+        returned in the asset response and cannot be supplied or changed by the client.
       tags: [volumes]
       x-rhoai-extension: true
       parameters:
@@ -650,7 +661,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListGenericTablesResponse'
+                $ref: '#/components/schemas/AssetListResponse'
 
     post:
       operationId: createGenericTable
@@ -661,10 +672,10 @@ paths:
         and `other`. Use `other` when the format is not named in this list.
 
         The asset owner is assigned by the server from the authenticated creator identity.
-        The authentication proxy may forward that identity internally as `X-User` or
-        `kubeflow-userid`; those headers are trusted only on the internal proxy-to-Feast path
-        and are not client-provided identity claims. The owner is returned in the asset
-        response and cannot be supplied or changed by the client.
+        The authentication proxy may forward that identity internally as `X-Remote-User`,
+        `X-User`, or `kubeflow-userid`; those headers are trusted only on the internal
+        proxy-to-Feast path and are not client-provided identity claims. The owner is
+        returned in the asset response and cannot be supplied or changed by the client.
       tags: [generic-tables]
       x-rhoai-extension: true
       parameters:
@@ -1097,8 +1108,8 @@ components:
       $ref: components/schemas/ConnectionRef.yaml
     DchConnectionRef:
       $ref: components/schemas/DchConnectionRef.yaml
-    SecretConnectionRef:
-      $ref: components/schemas/SecretConnectionRef.yaml
+    RhaiConnectionRef:
+      $ref: components/schemas/RhaiConnectionRef.yaml
     ErrorResponse:
       $ref: components/schemas/ErrorResponse.yaml
     DataRegistryConfig:
@@ -1171,8 +1182,8 @@ components:
       $ref: components/schemas/StructuredAssetResponse.yaml
     UnstructuredAssetResponse:
       $ref: components/schemas/UnstructuredAssetResponse.yaml
-    ListGenericTablesResponse:
-      $ref: components/schemas/ListGenericTablesResponse.yaml
+    AssetListResponse:
+      $ref: components/schemas/AssetListResponse.yaml
     LabelListResponse:
       $ref: components/schemas/LabelListResponse.yaml
     CreateLabelRequest:

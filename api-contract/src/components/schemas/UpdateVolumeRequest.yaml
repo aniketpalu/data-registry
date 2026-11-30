@@ -1,4 +1,5 @@
 description: Partial update for an unstructured asset.
+unevaluatedProperties: false
 allOf:
   - $ref: ./UpdateAssetRequest.yaml
   - type: object

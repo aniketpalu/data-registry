@@ -1,4 +1,5 @@
 description: Partial update for a generic-tables asset. All fields are optional — only provided fields are updated.
+unevaluatedProperties: false
 allOf:
   - $ref: ./UpdateAssetRequest.yaml
   - type: object

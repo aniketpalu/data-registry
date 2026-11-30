@@ -1,4 +1,5 @@
 description: Request model for registering an unstructured asset. Both storage references are optional.
+unevaluatedProperties: false
 allOf:
   - $ref: ./CreateAssetRequest.yaml
   - type: object

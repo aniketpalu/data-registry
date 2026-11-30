@@ -1,15 +1,16 @@
 openapi: 3.1.0
 info:
   title: RHOAI Data Registry API
-  version: 0.9.0
+  version: 0.9.1
   description: |
     The RHOAI Data Registry exposes an **Iceberg REST-shaped API** for
     registering, discovering, and managing data assets across OpenShift AI projects.
 
     This contract covers bootstrap configuration, namespaces, table listing,
-    table metadata retrieval, and existence checks. Declared write operations
-    have limited support; for example, `updateTable` documents only property
-    actions. Do not assume every operation required by an Iceberg client works.
+    table metadata retrieval, and existence checks. Iceberg REST table
+    create, update, drop, and rename return `501 Not Implemented`. List,
+    exists, and load (synthetic catalog metadata) are implemented. Do not
+    assume every operation required by an Iceberg client works.
 
     The API uses a three-level namespace model:
     ```
@@ -227,7 +228,9 @@ paths:
     delete:
       operationId: dropNamespace
       summary: Delete empty collection
-      description: Fails if the collection contains any assets.
+      description: |
+        Fails if the collection contains any assets.
+        Deleting the implicit `default` collection returns 400 even when empty.
       tags:
         - namespaces
       parameters:
@@ -236,6 +239,8 @@ paths:
       responses:
         '204':
           description: Collection deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -299,6 +304,10 @@ paths:
     post:
       operationId: createTable
       summary: Register Iceberg table
+      description: |
+        Not implemented. This Data Registry deployment supports Iceberg list,
+        exists, and load only. Catalog registration of iceberg-format rows uses
+        `POST …/generic-tables` with `format: iceberg`.
       tags:
         - tables
       parameters:
@@ -311,27 +320,24 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateTableRequest'
       responses:
-        '200':
-          description: Table registered
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LoadTableResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
+        '501':
+          description: Iceberg warehouse create is not implemented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/{project}/namespaces/{collection}/tables/{table}:
     get:
       operationId: loadTable
       summary: Load table (Iceberg metadata)
       description: |
-        Returns the Iceberg `LoadTableResponse` with full metadata. If the table
-        has a real `metadata.json` on S3 storage, it is read via `IcebergMetadataReader`
-        and returned; otherwise a synthetic metadata object is constructed from the
-        registered schema.
+        Returns an Iceberg `LoadTableResponse` built from the registered catalog
+        row (SavedDataset columns and tags). `config` is always `{}`. This server
+        does not read `metadata.json` from object storage.
 
         Only returns tables with format "iceberg". Non-iceberg tables return 404.
       tags:
@@ -375,8 +381,8 @@ paths:
       operationId: updateTable
       summary: Update table properties
       description: |
-        Supports `set-properties` and `remove-properties` actions only.
-        Other Iceberg update actions (e.g. `add-schema`) return `501 Not Implemented`.
+        Not implemented for every request body, including `set-properties` and
+        `remove-properties`. Returns `501 Not Implemented`.
       tags:
         - tables
       parameters:
@@ -390,20 +396,12 @@ paths:
             schema:
               $ref: '#/components/schemas/UpdateTableRequest'
       responses:
-        '200':
-          description: Table updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LoadTableResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '501':
-          description: Unsupported update action
+          description: Iceberg warehouse update is not implemented
           content:
             application/json:
               schema:
@@ -411,6 +409,9 @@ paths:
     delete:
       operationId: dropTable
       summary: Drop table
+      description: |
+        Not implemented. Returns `501 Not Implemented`. Deleting a catalog row
+        uses `DELETE …/generic-tables/{table}` or `DELETE …/volumes/{volume}`.
       tags:
         - tables
       parameters:
@@ -418,18 +419,22 @@ paths:
         - $ref: '#/components/parameters/collection'
         - $ref: '#/components/parameters/table'
       responses:
-        '204':
-          description: Table deleted
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '501':
+          description: Iceberg warehouse drop is not implemented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/{project}/tables/rename:
     post:
       operationId: renameTable
       summary: Rename / move table across collections
+      description: |
+        Not implemented. Returns `501 Not Implemented`.
       tags:
         - tables
       parameters:
@@ -441,16 +446,16 @@ paths:
             schema:
               $ref: '#/components/schemas/RenameTableRequest'
       responses:
-        '204':
-          description: Table renamed
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+        '501':
+          description: Iceberg warehouse rename is not implemented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/{project}/namespaces/{collection}/volumes:
     get:
       operationId: listVolumes
@@ -475,6 +480,12 @@ paths:
     post:
       operationId: createVolume
       summary: Register volume
+      description: |
+        The asset owner is assigned by the server from the authenticated creator identity.
+        The authentication proxy may forward that identity internally as `X-Remote-User`,
+        `X-User`, or `kubeflow-userid`; those headers are trusted only on the internal
+        proxy-to-Feast path and are not client-provided identity claims. The owner is
+        returned in the asset response and cannot be supplied or changed by the client.
       tags:
         - volumes
       x-rhoai-extension: true
@@ -623,7 +634,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListGenericTablesResponse'
+                $ref: '#/components/schemas/AssetListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -637,10 +648,10 @@ paths:
         and `other`. Use `other` when the format is not named in this list.
 
         The asset owner is assigned by the server from the authenticated creator identity.
-        The authentication proxy may forward that identity internally as `X-User` or
-        `kubeflow-userid`; those headers are trusted only on the internal proxy-to-Feast path
-        and are not client-provided identity claims. The owner is returned in the asset
-        response and cannot be supplied or changed by the client.
+        The authentication proxy may forward that identity internally as `X-Remote-User`,
+        `X-User`, or `kubeflow-userid`; those headers are trusted only on the internal
+        proxy-to-Feast path and are not client-provided identity claims. The owner is
+        returned in the asset response and cannot be supplied or changed by the client.
       tags:
         - generic-tables
       x-rhoai-extension: true
@@ -1106,17 +1117,23 @@ components:
       type: object
       description: |
         Stable connection reference. DCH references use type and id; RHOAI references
-        use type and secret_name.
+        use type and secret_name. Servers must discard response-only name and
+        connectionType fields supplied by clients. Display fields are resolved at
+        lookup time and are not stored with assets.
       discriminator:
         propertyName: type
         mapping:
           dch: '#/components/schemas/DchConnectionRef'
-          secret: '#/components/schemas/SecretConnectionRef'
+          secret: '#/components/schemas/RhaiConnectionRef'
       oneOf:
         - $ref: '#/components/schemas/DchConnectionRef'
-        - $ref: '#/components/schemas/SecretConnectionRef'
+        - $ref: '#/components/schemas/RhaiConnectionRef'
     DchConnectionRef:
       type: object
+      description: |
+        OpenAPI DchConnectionRef.
+
+        Data Registry stores only the stable reference; it does not call DCH.
       required:
         - type
         - id
@@ -1129,8 +1146,20 @@ components:
           type: string
           format: uuid
           description: The UUID of the DCH DataConnection
-    SecretConnectionRef:
+        name:
+          type: string
+          readOnly: true
+          description: Current display name, resolved at lookup time; never persisted with assets.
+        connectionType:
+          type: string
+          readOnly: true
+          description: Connection provider label, such as s3 or postgres; never persisted with assets.
+    RhaiConnectionRef:
       type: object
+      description: |
+        OpenAPI RhaiConnectionRef.
+
+        Data Registry stores only secret_name; it does not read the Secret.
       required:
         - type
         - secret_name
@@ -1142,6 +1171,14 @@ components:
         secret_name:
           type: string
           description: The name of the RHAI Connection Secret
+        name:
+          type: string
+          readOnly: true
+          description: Current display name, resolved at lookup time; never persisted with assets.
+        connectionType:
+          type: string
+          readOnly: true
+          description: Connection provider label, such as s3 or postgres; never persisted with assets.
     ErrorResponse:
       type: object
       description: Iceberg REST error format. Used by all endpoints.
@@ -1433,8 +1470,8 @@ components:
         action:
           type: string
           description: |
-            Only `set-properties` and `remove-properties` are supported in Phase 1.
-            Other actions (e.g. `add-schema`) return 501.
+            No Iceberg update action is implemented. The server returns 501 for
+            every body, including `set-properties` and `remove-properties`.
         updates:
           type: object
           additionalProperties:
@@ -1447,7 +1484,7 @@ components:
           description: Property keys to remove (for `remove-properties` action)
         schema:
           $ref: '#/components/schemas/IcebergSchema'
-          description: Schema for `add-schema` action (not supported in Phase 1)
+          description: Schema for `add-schema` action (not implemented; returns 501)
     UpdateTableRequest:
       type: object
       required:
@@ -1604,6 +1641,7 @@ components:
             Explicit properties are preserved alongside these mapped fields.
     CreateVolumeRequest:
       description: Request model for registering an unstructured asset. Both storage references are optional.
+      unevaluatedProperties: false
       allOf:
         - $ref: '#/components/schemas/CreateAssetRequest'
         - type: object
@@ -1697,6 +1735,7 @@ components:
             maturity, domain, and pii.
     UpdateVolumeRequest:
       description: Partial update for an unstructured asset.
+      unevaluatedProperties: false
       allOf:
         - $ref: '#/components/schemas/UpdateAssetRequest'
         - type: object
@@ -1734,6 +1773,7 @@ components:
           description: Whether the column accepts NULL values
     CreateGenericTableRequest:
       description: Request model for registering a table via the generic-tables extension.
+      unevaluatedProperties: false
       allOf:
         - $ref: '#/components/schemas/CreateAssetRequest'
         - type: object
@@ -1747,6 +1787,7 @@ components:
               description: Column definitions for the table schema.
     UpdateGenericTableRequest:
       description: Partial update for a generic-tables asset. All fields are optional — only provided fields are updated.
+      unevaluatedProperties: false
       allOf:
         - $ref: '#/components/schemas/UpdateAssetRequest'
         - type: object
@@ -1772,8 +1813,7 @@ components:
           type: string
         uuid:
           type: string
-          format: uuid
-          description: Stable asset identifier (UUID4). Survives renames and collection moves.
+          description: Stable asset identifier. The server stores a UUID4 string. Survives renames and collection moves.
         storage_location:
           type:
             - string
@@ -1819,24 +1859,22 @@ components:
             and `description` fields are not duplicated here.
         created_at:
           type: string
-          format: date-time
-          description: Creation timestamp in ISO 8601 format
+          description: Creation timestamp as an ISO 8601 string produced by the server
         updated_at:
           type: string
-          format: date-time
-          description: Last update timestamp in ISO 8601 format
+          description: Last update timestamp as an ISO 8601 string produced by the server
     StructuredAssetResponse:
       description: Structured table asset response.
       allOf:
         - $ref: '#/components/schemas/AssetResponseBase'
         - type: object
           required:
-            - asset_type
             - format
           properties:
             asset_type:
               const: table
-              description: Asset type for structured table assets.
+              default: table
+              description: Asset type for structured table assets. Always `table` at runtime.
             format:
               $ref: '#/components/schemas/StructuredFormat'
     UnstructuredAssetResponse:
@@ -1845,15 +1883,15 @@ components:
         - $ref: '#/components/schemas/AssetResponseBase'
         - type: object
           required:
-            - asset_type
             - format
           properties:
             asset_type:
               const: volume
-              description: Asset type for unstructured volume assets.
+              default: volume
+              description: Asset type for unstructured volume assets. Always `volume` at runtime.
             format:
               $ref: '#/components/schemas/UnstructuredFormat'
-    ListGenericTablesResponse:
+    AssetListResponse:
       type: object
       required:
         - assets

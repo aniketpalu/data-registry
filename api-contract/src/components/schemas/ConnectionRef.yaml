@@ -1,12 +1,14 @@
 type: object
 description: |
   Stable connection reference. DCH references use type and id; RHOAI references
-  use type and secret_name.
+  use type and secret_name. Servers must discard response-only name and
+  connectionType fields supplied by clients. Display fields are resolved at
+  lookup time and are not stored with assets.
 discriminator:
   propertyName: type
   mapping:
     dch: ./DchConnectionRef.yaml
-    secret: ./SecretConnectionRef.yaml
+    secret: ./RhaiConnectionRef.yaml
 oneOf:
   - $ref: ./DchConnectionRef.yaml
-  - $ref: ./SecretConnectionRef.yaml
+  - $ref: ./RhaiConnectionRef.yaml
