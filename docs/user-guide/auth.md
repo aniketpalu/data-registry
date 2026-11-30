@@ -4,6 +4,29 @@ The Data Registry uses an OpenShift token to identify you and OpenShift project 
 In an API path such as `/v1/team-a/namespaces/training-data`, `team-a` is the OpenShift project where access is checked.
 `training-data` is a registry collection. The API calls it a `namespace`, but it is not a separate access boundary.
 
+## Authenticate a direct API request
+
+Sign in to the cluster hosting the registry and check your identity:
+
+```shell
+oc config current-context
+oc whoami
+oc whoami -t
+```
+
+Send that token to the protected endpoint supplied for your RHOAI environment:
+
+```shell
+curl -i -H 'Authorization: Bearer <token>' \
+  'https://<data-registry-host>/v1/<project>/namespaces'
+```
+
+The proxy checks the token and the requested operation in the project named in the URL. A valid token alone does not
+grant project access. Treat the token printed by `oc whoami -t` as a secret; do not put it in code, shared notebooks,
+logs, or commits.
+The [Dashboard guide](https://github.com/opendatahub-io/odh-dashboard/tree/main/packages/data-registry/docs)
+covers browser use; Dashboard users do not need to paste a token into the UI.
+
 ## Understand project roles
 
 If you have one of the standard OpenShift roles in a project, you also receive these Data Registry permissions:
@@ -46,29 +69,6 @@ oc adm policy add-role-to-user feast-data-registry-viewer alice \
 
 For a group, use `oc adm policy add-role-to-group`. A RoleBinding to either registry ClusterRole applies only in the
 project where the binding is created. It cannot remove broader access that the recipient already has.
-
-## Authenticate a direct API request
-
-Sign in to the cluster hosting the registry and check your identity:
-
-```shell
-oc config current-context
-oc whoami
-oc whoami -t
-```
-
-Send that token to the protected endpoint supplied for your RHOAI environment:
-
-```shell
-curl -i -H 'Authorization: Bearer <token>' \
-  'https://<data-registry-host>/v1/<project>/namespaces'
-```
-
-The proxy checks the token and the requested operation in the project named in the URL. A valid token alone does not
-grant project access. Treat the token printed by `oc whoami -t` as a secret; do not put it in code, shared notebooks,
-logs, or commits.
-The [Dashboard guide](https://github.com/opendatahub-io/odh-dashboard/tree/main/packages/data-registry/docs)
-covers browser use; Dashboard users do not need to paste a token into the UI.
 
 ## Verify and revoke access
 
