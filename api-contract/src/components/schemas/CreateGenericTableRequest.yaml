@@ -1,4 +1,5 @@
 description: Request model for registering a table via the generic-tables extension.
+unevaluatedProperties: false
 allOf:
   - $ref: ./CreateAssetRequest.yaml
   - type: object

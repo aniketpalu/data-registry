@@ -1,4 +1,8 @@
 type: object
+description: |
+  OpenAPI DchConnectionRef.
+
+  Data Registry stores only the stable reference; it does not call DCH.
 required: [type, id]
 properties:
   type:
@@ -8,3 +12,11 @@ properties:
     type: string
     format: uuid
     description: The UUID of the DCH DataConnection
+  name:
+    type: string
+    readOnly: true
+    description: Current display name, resolved at lookup time; never persisted with assets.
+  connectionType:
+    type: string
+    readOnly: true
+    description: Connection provider label, such as s3 or postgres; never persisted with assets.

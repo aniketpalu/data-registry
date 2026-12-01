@@ -1,0 +1,21 @@
+type: object
+description: |
+  OpenAPI RhaiConnectionRef.
+
+  Data Registry stores only secret_name; it does not read the Secret.
+required: [type, secret_name]
+properties:
+  type:
+    type: string
+    enum: [secret]
+  secret_name:
+    type: string
+    description: The name of the RHAI Connection Secret
+  name:
+    type: string
+    readOnly: true
+    description: Current display name, resolved at lookup time; never persisted with assets.
+  connectionType:
+    type: string
+    readOnly: true
+    description: Connection provider label, such as s3 or postgres; never persisted with assets.

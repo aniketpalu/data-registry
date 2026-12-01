@@ -6,6 +6,6 @@ allOf:
     properties:
       asset_type:
         const: table
-        description: Asset type for structured table assets.
+        description: Asset type for structured table assets. Always `table` at runtime.
       format:
         $ref: ./StructuredFormat.yaml

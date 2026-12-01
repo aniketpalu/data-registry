@@ -6,6 +6,6 @@ allOf:
     properties:
       asset_type:
         const: volume
-        description: Asset type for unstructured volume assets.
+        description: Asset type for unstructured volume assets. Always `volume` at runtime.
       format:
         $ref: ./UnstructuredFormat.yaml

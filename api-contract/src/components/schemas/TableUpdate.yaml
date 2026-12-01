@@ -4,8 +4,8 @@ properties:
   action:
     type: string
     description: |
-      Only `set-properties` and `remove-properties` are supported in Phase 1.
-      Other actions (e.g. `add-schema`) return 501.
+      No Iceberg update action is implemented. The server returns 501 for
+      every body, including `set-properties` and `remove-properties`.
   updates:
     type: object
     additionalProperties:
@@ -18,4 +18,4 @@ properties:
     description: Property keys to remove (for `remove-properties` action)
   schema:
     $ref: ./IcebergSchema.yaml
-    description: Schema for `add-schema` action (not supported in Phase 1)
+    description: Schema for `add-schema` action (not implemented; returns 501)
