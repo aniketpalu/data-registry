@@ -1,0 +1,24 @@
+description: Table and volume asset summaries associated with a connection.
+type: object
+required: [assets]
+properties:
+  assets:
+    type: array
+    items:
+      $ref: ./ConnectionAssetSummary.yaml
+example:
+  assets:
+    - name: source-documents
+      asset_type: volume
+      uuid: 3fa85f64-5717-4562-b3fc-2c963f66afa7
+      description: Source documents for the RAG pipeline.
+      owner: data-team
+      format: documents
+      collection: archive
+    - name: claims
+      asset_type: table
+      uuid: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+      description: Claims data for underwriting.
+      owner: data-team
+      format: parquet
+      collection: underwriting
