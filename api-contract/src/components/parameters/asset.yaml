@@ -1,0 +1,6 @@
+name: asset
+in: path
+required: true
+schema:
+  type: string
+description: Asset display name. Unique within a collection across tables and volumes.
