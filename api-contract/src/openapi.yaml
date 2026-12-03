@@ -68,6 +68,9 @@ tags:
     description: Bootstrap and project configuration
   - name: namespaces
     description: Collection (namespace) management within a project
+  - name: assets
+    description: Move a table or volume between collections
+    x-rhoai-extension: true
   - name: tables
     description: Iceberg table registration and management
   - name: volumes
@@ -293,6 +296,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UpdateNamespacePropertiesResponse'
+
+  /v1/{project}/namespaces/{collection}/rename:
+    post:
+      operationId: renameNamespace
+      summary: Rename a collection
+      description: |
+        Renames a collection and every catalog-managed asset inside it.
+        Asset metadata, labels, connections, and the asset uuid are preserved.
+        The collection's properties are preserved. `default` cannot be renamed.
+        This does not delete or recreate assets.
+      tags: [namespaces]
+      x-rhoai-extension: true
+      parameters:
+        - $ref: '#/components/parameters/project'
+        - $ref: '#/components/parameters/collection'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameNamespaceRequest'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: Collection renamed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamespaceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/{project}/namespaces/{collection}/assets/{asset}/move:
+    post:
+      operationId: moveAsset
+      summary: Move an asset to another collection
+      description: |
+        Moves one table or volume to an existing collection in the same project.
+        The asset display name, uuid, metadata, labels, connection, and schema are preserved.
+        Fails when the destination collection is missing or already has an asset with the same name.
+        Does not use `POST /v1/{project}/tables/rename`, which remains unimplemented.
+      tags: [assets]
+      x-rhoai-extension: true
+      parameters:
+        - $ref: '#/components/parameters/project'
+        - $ref: '#/components/parameters/collection'
+        - $ref: '#/components/parameters/asset'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveAssetRequest'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: Asset moved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovedAssetResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   # ===========================================================================
   # Tables (Iceberg REST)
@@ -1163,6 +1243,8 @@ components:
       $ref: components/parameters/table.yaml
     volume:
       $ref: components/parameters/volume.yaml
+    asset:
+      $ref: components/parameters/asset.yaml
   responses:
     NotFound:
       $ref: components/responses/NotFound.yaml
@@ -1201,6 +1283,12 @@ components:
       $ref: components/schemas/UpdateNamespacePropertiesRequest.yaml
     UpdateNamespacePropertiesResponse:
       $ref: components/schemas/UpdateNamespacePropertiesResponse.yaml
+    RenameNamespaceRequest:
+      $ref: components/schemas/RenameNamespaceRequest.yaml
+    MoveAssetRequest:
+      $ref: components/schemas/MoveAssetRequest.yaml
+    MovedAssetResponse:
+      $ref: components/schemas/MovedAssetResponse.yaml
     TableIdentifier:
       $ref: components/schemas/TableIdentifier.yaml
     IcebergField:

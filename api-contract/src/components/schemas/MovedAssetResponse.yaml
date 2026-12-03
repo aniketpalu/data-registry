@@ -1,0 +1,4 @@
+description: Asset after a successful move. A table or a volume, matching the existing read shapes.
+oneOf:
+  - $ref: ./StructuredAssetResponse.yaml
+  - $ref: ./UnstructuredAssetResponse.yaml
