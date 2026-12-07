@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: RHOAI Data Registry API
-  version: 0.10.0
+  version: 0.11.0
   description: |
     The RHOAI Data Registry exposes an **Iceberg REST-shaped API** for
     registering, discovering, and managing data assets across OpenShift AI projects.
@@ -341,8 +341,8 @@ paths:
       summary: Move an asset to another collection
       description: |
         Moves one table or volume to an existing collection in the same project.
-        The asset display name, uuid, metadata, labels, connection, and schema are preserved.
-        Fails when the destination collection is missing or already has an asset with the same name.
+        The asset resource name, display name, uuid, metadata, labels, connection, and schema are preserved.
+        Fails when the destination collection is missing or already has an asset with the same resource name.
         Does not use `POST /v1/{project}/tables/rename`, which remains unimplemented.
       tags: [assets]
       x-rhoai-extension: true
@@ -1002,6 +1002,7 @@ paths:
               example:
                 assets:
                   - name: source-documents
+                    display_name: Source Documents
                     asset_type: volume
                     uuid: 3fa85f64-5717-4562-b3fc-2c963f66afa7
                     description: Source documents for the RAG pipeline.
@@ -1009,6 +1010,7 @@ paths:
                     format: documents
                     collection: archive
                   - name: claims
+                    display_name: Claims
                     asset_type: table
                     uuid: 3fa85f64-5717-4562-b3fc-2c963f66afa6
                     description: Claims data for underwriting.
@@ -1039,17 +1041,17 @@ paths:
         in-scope asset that passes filters, each with `score` `0`.
 
         Scoring (first matching bucket wins; integer scores only):
-        - `100` — exact match on name
-        - `90` — name contains the query
+        - `100` — exact match on resource name or display name
+        - `90` — resource name or display name contains the query
         - `80` — description contains the query
         - `60` — a searchable **value** contains the query: first-class metadata
           (`description` is scored at 80; otherwise `owner`, `format`, labels,
           collection properties, user `properties` values — not keys), schema
           column name / type / description, or `storage_location` URI
-        - `40` — fuzzy name match (Jaccard ≥ 0.75, query length ≥ 3)
+        - `40` — fuzzy resource-name or display-name match (Jaccard ≥ 0.75, query length ≥ 3)
 
         Non-matching rows are omitted. Hits are slim: `type`, `namespace`
-        (one-element collection array), `name`, `description`, `properties`,
+        (one-element collection array), `name`, `display_name`, `description`, `properties`,
         `score`. Clients that need `format`, `owner`, `labels`, or storage
         should GET the asset.
 
@@ -1079,9 +1081,10 @@ paths:
         max 500). `page_size` is an alias of `limit`; when both are sent,
         `page_size` wins after both supplied values pass validation. For example,
         `page_size=25&limit=501` returns 400 even though `page_size` takes
-        precedence for valid values. `sort_by` is `score` (default) or `name`. `sort_order`
+        precedence for valid values. `sort_by` is `score` (default), `name`, or
+        `display_name`. `sort_order`
         is `asc` or `desc`; when omitted, `desc` for `score` and `asc` for
-        `name`. Name sort is case-insensitive.
+        `name` and `display_name`. Both name sorts are case-insensitive.
 
         **Pagination object.** Nested Feast `paginate_and_sort` shape: `page`,
         `limit`, and when there is at least one hit `totalCount` / `totalPages`.
@@ -1102,7 +1105,7 @@ paths:
             type: string
             default: ''
           description: |
-            Text search across name, description, metadata values, schema
+            Text search across resource name, display name, description, metadata values, schema
             fields, and storage URI. Empty returns all in-scope assets at
             score 0.
         - name: namespace
@@ -1153,9 +1156,9 @@ paths:
           in: query
           schema:
             type: string
-            enum: [score, name]
+            enum: [score, name, display_name]
             default: score
-          description: Sort by score or alphabetical name
+          description: Sort by score, resource name, or human-readable display name.
         - name: sort_order
           in: query
           schema:
@@ -1163,7 +1166,7 @@ paths:
             enum: [asc, desc]
           description: |
             Sort direction. When omitted: `desc` if `sort_by=score`, `asc`
-            if `sort_by=name`.
+            if `sort_by=name` or `sort_by=display_name`.
         - name: page
           in: query
           schema:
@@ -1211,6 +1214,7 @@ paths:
                   - type: table
                     namespace: [default]
                     name: sample-table
+                    display_name: Sample Table
                     description: null
                     properties: {}
                     score: 0
@@ -1325,6 +1329,10 @@ components:
       $ref: components/schemas/MaturityType.yaml
     PiiStatus:
       $ref: components/schemas/PiiStatus.yaml
+    ResourceName:
+      $ref: components/schemas/ResourceName.yaml
+    DisplayName:
+      $ref: components/schemas/DisplayName.yaml
     CreateAssetRequest:
       $ref: components/schemas/CreateAssetRequest.yaml
     CreateVolumeRequest:

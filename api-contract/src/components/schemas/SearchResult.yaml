@@ -1,5 +1,5 @@
 type: object
-required: [type, namespace, name, score]
+required: [type, namespace, name, display_name, score]
 properties:
   type:
     $ref: ./SearchResultType.yaml
@@ -14,7 +14,16 @@ properties:
       Implicit `default` when the asset has no collection.
   name:
     type: string
-    description: Unscoped asset name (not `project/collection/name`)
+    description: |
+      Unscoped immutable resource name (not `project/collection/name`). For a
+      collection result, this is the collection name.
+  display_name:
+    type: string
+    minLength: 1
+    maxLength: 250
+    description: |
+      Human-readable asset name. Legacy assets and collection results use
+      `name` as the fallback.
   description:
     type: ['string', 'null']
   properties:

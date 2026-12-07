@@ -1,0 +1,11 @@
+type: string
+minLength: 1
+maxLength: 30
+pattern: '^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$'
+description: |
+  Immutable technical identifier for an asset. It is unique within a
+  collection across tables and volumes, is used in API paths and storage
+  identifiers, and cannot be changed after creation. It must start and end
+  with a lowercase letter or number and may contain lowercase letters,
+  numbers, and hyphens.
+example: customer-orders
