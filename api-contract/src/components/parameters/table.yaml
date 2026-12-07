@@ -3,4 +3,4 @@ in: path
 required: true
 schema:
   type: string
-description: Table or asset name
+description: Immutable table resource name used in API paths.

@@ -3,4 +3,4 @@ in: path
 required: true
 schema:
   type: string
-description: Volume name
+description: Immutable volume resource name used in API paths.

@@ -1,0 +1,9 @@
+type: string
+minLength: 1
+maxLength: 250
+description: |
+  Human-readable asset name shown to users. It may contain spaces,
+  punctuation, and Unicode characters, may be shared by multiple assets,
+  and can be changed after creation. It is not used as a technical
+  identifier or in API paths.
+example: Customer Orders – Production

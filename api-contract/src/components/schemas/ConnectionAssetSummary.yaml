@@ -1,14 +1,18 @@
 description: Compact metadata for a table or volume associated with a connection.
 type: object
-required: [uuid, name, owner, asset_type, format, collection]
+required: [uuid, name, display_name, owner, asset_type, format, collection]
 properties:
   uuid:
     type: string
     format: uuid
     description: Stable asset identifier (UUID4).
   name:
-    type: string
-    description: Asset name.
+    $ref: ./ResourceName.yaml
+  display_name:
+    $ref: ./DisplayName.yaml
+    description: |
+      Human-readable asset name. For legacy assets, the server returns the
+      resource `name` as the fallback.
   description:
     type: ['string', 'null']
     description: Optional asset description.

@@ -1,8 +1,13 @@
 type: object
-required: [name, uuid, collection, owner, created_at, updated_at]
+required: [name, display_name, uuid, collection, owner, created_at, updated_at]
 properties:
   name:
-    type: string
+    $ref: ./ResourceName.yaml
+  display_name:
+    $ref: ./DisplayName.yaml
+    description: |
+      Human-readable asset name. For assets created before display-name
+      support, the server returns the resource `name` as the fallback.
   uuid:
     type: string
     format: uuid
